@@ -1676,9 +1676,9 @@
         dom.bootStatusText.textContent = "Memeriksa status gerbang sesi Placement Test...";
 
         if (
-          !EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL ||
-          EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL === "https://script.google.com/macros/s/AKfycbwwEG_M4KJOyQf3ajsILveY98y0yM0ySlWXWzLAQYAhHc-LtxWbp4FEFxjtZtJd4cR4/exec"
-        ) {
+     !EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL ||
+     EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL === "PASTE_URL_WEB_APP_GAS_PRODUKSI_DI_SINI"
+   ) {
           console.warn("[Gate] GOOGLE_SCRIPT_WEB_APP_URL belum diisi URL Web App Google Apps Script produksi.");
           dom.gateClosedHeading.textContent = "Konfigurasi Server Belum Terpasang";
           dom.gateClosedMessage.textContent =
