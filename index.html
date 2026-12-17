@@ -1450,6 +1450,13 @@
       /* =================================================================== */
       /* SAFE FULLSCREEN API (AMAN UNTUK iOS / SAFARI)                       */
       /* =================================================================== */
+      function isIOSOrIPadOS() {
+        const ua = navigator.userAgent || "";
+        const isIOS = /iPad|iPhone|iPod/.test(ua);
+        const isIPadDesktopMode = (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        return isIOS || isIPadDesktopMode;
+      }
+
       function getFullscreenElement() {
         return (
           document.fullscreenElement ||
@@ -1461,6 +1468,12 @@
       }
 
       function requestFullscreenGraceful() {
+        // Lewati Fullscreen API di iOS/iPadOS agar keyboard virtual & scroll tidak memicu keluar fullscreen palsu
+        if (isIOSOrIPadOS()) {
+          wasFullscreenEntered = false;
+          console.info("[Fullscreen] Mode layar penuh dilewati pada perangkat iOS/iPadOS untuk mencegah false-positive.");
+          return;
+        }
         try {
           if (getFullscreenElement()) {
             wasFullscreenEntered = true;
@@ -1638,14 +1651,14 @@
               return;
             }
 
-            // appState === "EXAM": Jika tidak sedang fullscreen, tampilkan #fullscreen-ready-gate mode Resume
-            if (!getFullscreenElement()) {
+            // appState === "EXAM": Jika tidak sedang fullscreen (selain iOS/iPadOS), tampilkan #fullscreen-ready-gate mode Resume
+            if (!isIOSOrIPadOS() && !getFullscreenElement()) {
               isResumeFullscreenMode = true;
               renderFullscreenGate();
               return;
             }
 
-            wasFullscreenEntered = true;
+            wasFullscreenEntered = !isIOSOrIPadOS();
             enterExamActiveState();
             return;
           }
@@ -1676,9 +1689,9 @@
         dom.bootStatusText.textContent = "Memeriksa status gerbang sesi Placement Test...";
 
         if (
-     !EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL ||
-     EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL === "PASTE_URL_WEB_APP_GAS_PRODUKSI_DI_SINI"
-   ) {
+          !EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL ||
+          EXAM_CONFIG.GOOGLE_SCRIPT_WEB_APP_URL === "PASTE_URL_WEB_APP_GAS_PRODUKSI_DI_SINI"
+        ) {
           console.warn("[Gate] GOOGLE_SCRIPT_WEB_APP_URL belum diisi URL Web App Google Apps Script produksi.");
           dom.gateClosedHeading.textContent = "Konfigurasi Server Belum Terpasang";
           dom.gateClosedMessage.textContent =
@@ -1825,14 +1838,21 @@
         dom.fsgateGreeting.textContent = "Verifikasi Berhasil, " + state.nama_resmi + "!";
         dom.fsgateMeta.textContent = "Kelas: " + state.asal_kelas + " • Sesi: " + state.sesi_aktif;
 
+        const isAppleTouch = isIOSOrIPadOS();
         if (isResumeFullscreenMode) {
-          dom.fsgateDesc.textContent =
-            "Sesi ujian aktif Anda telah dipulihkan. Klik tombol di bawah untuk mengaktifkan kembali Layar Penuh dan melanjutkan pengerjaan soal sesuai sisa waktu.";
-          dom.btnFsgateLabel.textContent = "Masuk Layar Penuh & Lanjutkan Soal";
+          dom.fsgateDesc.textContent = isAppleTouch
+            ? "Sesi ujian aktif Anda telah dipulihkan. Klik tombol di bawah untuk melanjutkan pengerjaan soal sesuai sisa waktu (disarankan mengaktifkan Guided Access / Akses Terpandu)."
+            : "Sesi ujian aktif Anda telah dipulihkan. Klik tombol di bawah untuk mengaktifkan kembali Layar Penuh dan melanjutkan pengerjaan soal sesuai sisa waktu.";
+          dom.btnFsgateLabel.textContent = isAppleTouch
+            ? "Lanjutkan Pengerjaan Soal"
+            : "Masuk Layar Penuh & Lanjutkan Soal";
         } else {
-          dom.fsgateDesc.textContent =
-            "Klik tombol di bawah untuk mengaktifkan Layar Penuh dan memulai waktu pengerjaan soal.";
-          dom.btnFsgateLabel.textContent = "Masuk Layar Penuh & Mulai Soal";
+          dom.fsgateDesc.textContent = isAppleTouch
+            ? "Klik tombol di bawah untuk memulai waktu pengerjaan soal (disarankan mengaktifkan Guided Access / Akses Terpandu pada iPad/iPhone Anda)."
+            : "Klik tombol di bawah untuk mengaktifkan Layar Penuh dan memulai waktu pengerjaan soal.";
+          dom.btnFsgateLabel.textContent = isAppleTouch
+            ? "Mulai Pengerjaan Soal"
+            : "Masuk Layar Penuh & Mulai Soal";
         }
 
         showView("FULLSCREEN_GATE");
@@ -2830,9 +2850,10 @@
           }
         });
 
-        // Sensor window.blur (hanya saat modal tidak terbuka agar klik UI modal tidak memicu palsu)
+        // Sensor window.blur (hanya saat modal tidak terbuka; dilewati di iOS/iPadOS agar keyboard virtual/scroll tidak memicu blur palsu)
         window.addEventListener("blur", function () {
           if (state.appState !== "EXAM") return;
+          if (isIOSOrIPadOS()) return;
           if (!isWarningModalOpen) {
             handleScreenLeaveDetected();
           }
@@ -2849,6 +2870,7 @@
         // Sensor keluar mode layar penuh (Safe Fullscreen iOS/Safari)
         function onFullscreenChange() {
           if (state.appState !== "EXAM") return;
+          if (isIOSOrIPadOS()) return;
           if (wasFullscreenEntered && !getFullscreenElement()) {
             showPrivacyShieldAndBlur();
             registerMajorViolation("EXIT_FULLSCREEN", "Keluar mode layar penuh", 0, false);
